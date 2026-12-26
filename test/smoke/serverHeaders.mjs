@@ -65,7 +65,7 @@ try {
 
     server = spawn(process.execPath, ['--import', './deploy/server/register.mjs', 'deploy/server/index.js'], {
         cwd: fixture,
-        env: { ...process.env, PORT: String(port), EXPIRY_CLEANUP_INTERVAL_MINUTES: '0' },
+        env: { ...process.env, PORT: String(port), MAINTENANCE_CRON: 'off' },
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
     });

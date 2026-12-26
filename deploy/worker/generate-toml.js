@@ -119,9 +119,9 @@ if (env.WORKER_VARS) {
     }
 }
 
-// 沿用已有的清理计划。两个机密同时配置时只生成一个触发器。
-const maintenanceCron = env.MAINTENANCE_CRON?.trim() || env.EXPIRY_CLEANUP_CRON?.trim();
-if (maintenanceCron && !/^[0-9A-Za-z*\/,#?-]+(\s+[0-9A-Za-z*\/,#?-]+){4}$/.test(maintenanceCron)) {
+const maintenanceCron = env.MAINTENANCE_CRON?.trim();
+const maintenanceDisabled = maintenanceCron?.toLowerCase() === 'off';
+if (maintenanceCron && !maintenanceDisabled && !/^[0-9A-Za-z*\/,#?-]+(\s+[0-9A-Za-z*\/,#?-]+){4}$/.test(maintenanceCron)) {
     console.error('Error: MAINTENANCE_CRON must be a 5-field cron expression, for example "*/30 * * * *".');
     process.exit(1);
 }
@@ -169,7 +169,7 @@ bucket_name = "${env.R2_BUCKET_NAME}"
 `;
 }
 
-if (maintenanceCron) {
+if (maintenanceCron && !maintenanceDisabled) {
     toml += `
 [triggers]
 crons = [${JSON.stringify(maintenanceCron.replace(/\s+/g, ' '))}]

@@ -858,24 +858,31 @@ describe('file expiry', () => {
             });
         }
 
+        it('uses the same UTC cron schedule as the Worker trigger', async () => {
+            const { getNextCronDelayMs } = await import('../deploy/server/maintenance.js');
+            assert.equal(getNextCronDelayMs('*/30 * * * *', new Date('2026-01-01T00:00:00.000Z')), 30 * 60 * 1000);
+            assert.equal(getNextCronDelayMs('0 0 * * *', new Date('2026-01-01T12:00:00.000Z')), 12 * 60 * 60 * 1000);
+        });
+
         it('runs the Docker timer through the node background entry', async () => {
             const { startMaintenanceTimer } = await import('../deploy/server/maintenance.js');
             const calls = [];
-            let scheduled;
+            const scheduled = [];
             const runOnce = startMaintenanceTimer({
                 runMaintenanceJob: async (env, runtime, options) => {
                     calls.push([env.marker, runtime, options.limit]);
                     return { expiry: { deleted: 0, failed: 0, hasMore: false } };
                 },
                 createEnv: () => ({ marker: 'docker-env', SERVER_RUNTIME: 'pages' }),
-                intervalMinutes: 10,
-                schedule: (fn, ms) => { scheduled = [fn, ms]; },
+                cronExpression: '*/10 * * * *',
+                now: () => new Date('2026-01-01T00:00:00.000Z'),
+                schedule: (fn, ms) => { scheduled.push([fn, ms]); },
             });
-            assert.equal(scheduled[1], 10 * 60 * 1000);
-            await scheduled[0]();
+            assert.equal(scheduled[0][1], 10 * 60 * 1000);
+            await scheduled[0][0]();
             await runOnce();
             assert.deepEqual(calls, [['docker-env', 'node', 100], ['docker-env', 'node', 100]]);
-            assert.equal(startMaintenanceTimer({ intervalMinutes: 0, schedule: () => assert.fail('disabled') }), null);
+            assert.equal(startMaintenanceTimer({ cronExpression: 'off', schedule: () => assert.fail('disabled') }), null);
         });
     });
 });
